@@ -4,6 +4,7 @@ import { ensureSchema } from '@/lib/db';
 import { LEAVE_TYPES } from '@/lib/leaveTypes';
 import { makeEmployeeKey } from '@/lib/employeeKey';
 import { sendLeaveStatusEmail } from '@/lib/email';
+import { attachmentValidationError } from '@/lib/attachmentValidation';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,20 +12,6 @@ const VALID_STATUSES = new Set(['pending', 'approved', 'rejected', 'cancelled'])
 const VALID_LEAVE_TYPES = new Set<string>(LEAVE_TYPES as unknown as string[]);
 const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024; // 3 MB - keeps the base64 request body under Vercel's function payload limit
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function normalizeForMatch(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-// Server-side mirror of the client-side check in app/page.tsx - the client check can be
-// bypassed, so this is the enforcement that actually matters.
-function filenameMatchesApplicant(filename: string, firstName: string, lastName: string): boolean {
-  const base = normalizeForMatch(filename.replace(/\.[^./\\]+$/, ''));
-  const fn = normalizeForMatch(firstName);
-  const ln = normalizeForMatch(lastName);
-  if (!fn || !ln) return false;
-  return base.includes(fn) && base.includes(ln);
-}
 
 // Columns returned to the admin list view - deliberately excludes attachment_data
 // (the binary blob) so the JSON payload stays small; has_attachment flags whether
@@ -41,7 +28,12 @@ const LIST_COLUMNS = `
 export async function POST(req: NextRequest) {
   try {
     await ensureSchema();
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
+    }
     const {
       lastName,
       firstName,
@@ -83,25 +75,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Number of Working Days Applied must be a positive number.' }, { status: 400 });
     }
 
-    let attachmentBuffer: Buffer | null = null;
-    if (attachmentDataUrl) {
-      const match = /^data:([^;]+);base64,(.+)$/.exec(attachmentDataUrl);
-      if (!match) {
-        return NextResponse.json(
-          { error: 'Attached file could not be read. Please try re-attaching it.' },
-          { status: 400 }
-        );
-      }
-      attachmentBuffer = Buffer.from(match[2], 'base64');
-      if (attachmentBuffer.length > MAX_ATTACHMENT_BYTES) {
-        return NextResponse.json({ error: 'Attached file is too large. Maximum size is 3 MB.' }, { status: 400 });
-      }
-      if (!attachmentFileName || !filenameMatchesApplicant(attachmentFileName, firstName, lastName)) {
-        return NextResponse.json(
-          { error: "The attached file's name must include the applicant's First Name and Last Name." },
-          { status: 400 }
-        );
-      }
+    const attachmentError = attachmentValidationError({
+      fileName: attachmentFileName,
+      dataUrl: attachmentDataUrl,
+      firstName,
+      lastName,
+    });
+    if (attachmentError) {
+      return NextResponse.json({ error: attachmentError }, { status: 400 });
+    }
+
+    const match = /^data:([^;]+);base64,(.+)$/.exec(attachmentDataUrl);
+    if (!match) {
+      return NextResponse.json(
+        { error: 'Attached file could not be read. Please try re-attaching it.' },
+        { status: 400 }
+      );
+    }
+    const attachmentBuffer = Buffer.from(match[2], 'base64');
+    if (attachmentBuffer.length > MAX_ATTACHMENT_BYTES) {
+      return NextResponse.json({ error: 'Attached file is too large. Maximum size is 3 MB.' }, { status: 400 });
     }
 
     const employeeKey = makeEmployeeKey(lastName, firstName, middleName);
