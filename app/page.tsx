@@ -3,6 +3,7 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import Letterhead from '@/components/Letterhead';
 import { LEAVE_TYPES, TYPES_WITH_CATEGORY, CATEGORY_MAP } from '@/lib/leaveTypes';
+import { ATTACHMENT_REQUIRED_ERROR, filenameMatchesApplicant } from '@/lib/attachmentValidation';
 
 type BalanceInfo =
   | { status: 'idle' }
@@ -49,22 +50,6 @@ const initialForm: FormState = {
   daysApplied: '',
   commutation: 'Not Requested',
 };
-
-// Strips punctuation/spaces and lowercases, so "Dela Cruz-Santos.pdf" and "delacruzsantos"
-// compare equal regardless of separators, casing, or extension.
-function normalizeForMatch(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-// Requires the attached file's name to contain both the applicant's first and last name
-// (in any order, any separators) so staff can't accidentally attach someone else's document.
-function filenameMatchesApplicant(filename: string, firstName: string, lastName: string): boolean {
-  const base = normalizeForMatch(filename.replace(/\.[^./\\]+$/, ''));
-  const fn = normalizeForMatch(firstName);
-  const ln = normalizeForMatch(lastName);
-  if (!fn || !ln) return false;
-  return base.includes(fn) && base.includes(ln);
-}
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -242,7 +227,11 @@ export default function HomePage() {
       setStatus({ type: 'err', msg: 'Please enter a valid email address.' });
       return;
     }
-    if (attachment && !filenameMatchesApplicant(attachment.name, form.firstName, form.lastName)) {
+    if (!attachment) {
+      setStatus({ type: 'err', msg: ATTACHMENT_REQUIRED_ERROR });
+      return;
+    }
+    if (!filenameMatchesApplicant(attachment.name, form.firstName, form.lastName)) {
       setStatus({
         type: 'err',
         msg: `The attached file's name must include your First Name and Last Name (e.g. "${form.lastName}_${form.firstName}_MedicalCertificate.pdf"). Please rename the file and attach it again.`,
@@ -419,12 +408,13 @@ export default function HomePage() {
             />
           </div>
           <div className="field" style={{ flex: '2 1 320px' }}>
-            <label>Supporting Document (optional)</label>
+            <label className="req">Supporting Document</label>
             <input
               key={fileInputKey}
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
               onChange={handleFileChange}
+              required
             />
             {attachment && (
               <div style={{ fontSize: 11, color: '#595959', marginTop: 4 }}>
