@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     const leaveType = leaveTypeParam && leaveTypeParam.trim() ? leaveTypeParam : null;
 
     const individualWhere = staffName
-      ? `AND (LOWER(last_name) LIKE LOWER(CONCAT('%', ${staffName}, '%')) OR LOWER(first_name) LIKE LOWER(CONCAT('%', ${staffName}, '%')))`
+      ? `AND (LOWER(last_name) = LOWER(${staffName}) OR LOWER(first_name) = LOWER(${staffName}))`
       : '';
 
     const individualRes = await sql`
