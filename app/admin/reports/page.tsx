@@ -38,19 +38,23 @@ export default function ReportsPage() {
   const [view, setView] = useState<ViewKey>('individual');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [staffName, setStaffName] = useState('');
+  const [selectedLeaveType, setSelectedLeaveType] = useState<string | null>(null);
   const [individual, setIndividual] = useState<IndividualRow[]>([]);
   const [aggregate, setAggregate] = useState<AggregateRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [appliedFilter, setAppliedFilter] = useState<{ from: string; to: string }>({ from: '', to: '' });
 
-  const load = useCallback(async (fromVal: string, toVal: string) => {
+  const load = useCallback(async (fromVal: string, toVal: string, staffNameVal?: string, leaveTypeVal?: string) => {
     setLoading(true);
     setLoadError('');
     try {
       const params = new URLSearchParams();
       if (fromVal) params.set('from', fromVal);
       if (toVal) params.set('to', toVal);
+      if (staffNameVal) params.set('staff_name', staffNameVal);
+      if (leaveTypeVal) params.set('leave_type', leaveTypeVal);
       const res = await fetch(`/api/admin/reports?${params.toString()}`, { cache: 'no-store' });
       if (res.status === 401) {
         window.location.href = '/admin/login';
@@ -73,7 +77,7 @@ export default function ReportsPage() {
 
   function applyFilter() {
     setAppliedFilter({ from, to });
-    load(from, to);
+    load(from, to, staffName, selectedLeaveType);
   }
 
   function clearFilter() {
@@ -123,6 +127,20 @@ export default function ReportsPage() {
             <label>To (leave start date)</label>
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
+          {view === 'individual' && (
+            <div className="field" style={{ maxWidth: 180, display: 'inline-block', marginLeft: 12 }}>
+              <label>Staff Name</label>
+              <input type="text" value={staffName} onChange={(e) => setStaffName(e.target.value)} />
+            </div>
+          )}
+          {view === 'aggregate' && (
+            <div className="field" style={{ maxWidth: 180, display: 'inline-block', marginLeft: 12 }}>
+              <label>Leave Type</label>
+              <select value={selectedLeaveType} onChange={(e) => setSelectedLeaveType(e.target.value as string)}>
+                <option value="">All Leave Types</option>
+              </select>
+            </div>
+          )}
           <div className="field" style={{ maxWidth: 140, flex: '0 0 auto' }}>
             <button className="btn-primary" onClick={applyFilter} disabled={loading} style={{ width: '100%' }}>
               Apply Filter
