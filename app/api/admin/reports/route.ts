@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
       WHERE status = 'approved'
         AND (${from}::date IS NULL OR start_date >= ${from}::date)
         AND (${to}::date IS NULL OR start_date <= ${to}::date)
+        ${individualWhere}
       ORDER BY start_date DESC, last_name, first_name;
     `;
 
