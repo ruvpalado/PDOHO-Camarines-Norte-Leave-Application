@@ -199,8 +199,14 @@ export default function ReportsPage() {
                   {individual.map((r) => (
                     <tr key={r.id}>
                       <td>LM-{String(r.id).padStart(4, '0')}</td>
-                      <td>
-                        {r.last_name}, {r.first_name} {r.middle_name || ''}
+                      <td onClick={(e) => {
+                        e.stopPropagation();
+                        setStaffName(r.last_name);
+                        applyFilter();
+                      }}>
+                        <span style={{ cursor: 'pointer', textDecoration: 'underline' }}>
+                          {r.last_name}, {r.first_name} {r.middle_name || ''}
+                        </span>
                       </td>
                       <td>{r.position || ''}</td>
                       <td>{r.facility_name || ''}</td>
