@@ -39,13 +39,8 @@ export async function GET(req: NextRequest) {
       WHERE status = 'approved'
         AND (${from}::date IS NULL OR start_date >= ${from}::date)
         AND (${to}::date IS NULL OR start_date <= ${to}::date)
-        ${individualWhere}
       ORDER BY start_date DESC, last_name, first_name;
     `;
-
-    const aggregateWhere = leaveType
-      ? `AND leave_type = ${leaveType}`
-      : '';
 
     const aggregateRes = await sql`
       SELECT
@@ -57,7 +52,6 @@ export async function GET(req: NextRequest) {
       WHERE status = 'approved'
         AND (${from}::date IS NULL OR start_date >= ${from}::date)
         AND (${to}::date IS NULL OR start_date <= ${to}::date)
-        ${aggregateWhere}
       GROUP BY leave_type
       ORDER BY staff_count DESC, leave_type;
     `;
