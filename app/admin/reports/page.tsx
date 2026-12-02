@@ -201,8 +201,9 @@ export default function ReportsPage() {
                       <td>LM-{String(r.id).padStart(4, '0')}</td>
                       <td onClick={(e) => {
                         e.stopPropagation();
-                        setStaffName(r.last_name);
-                        applyFilter();
+                        const surname = r.last_name;
+                        const href = `/admin/staff-leaves?staff_name=${encodeURIComponent(surname)}`;
+                        window.location.href = href;
                       }}>
                         <span style={{ cursor: 'pointer', textDecoration: 'underline' }}>
                           {r.last_name}, {r.first_name} {r.middle_name || ''}
