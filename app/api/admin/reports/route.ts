@@ -20,8 +20,8 @@ export async function GET(req: NextRequest) {
     const toParam = req.nextUrl.searchParams.get('to');
     const staffParam = req.nextUrl.searchParams.get('staff_name');
     const leaveTypeParam = req.nextUrl.searchParams.get('leave_type');
-    const from = fromParam && fromParam.trim() && /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : null;
-    const to = toParam && toParam.trim() && /^\d{4}-\d{2}-\d{2}$/.test(toParam) ? toParam : null;
+    const from = fromParam && fromParam.trim() ? fromParam : null;
+    const to = toParam && toParam.trim() ? toParam : null;
     const staffName = staffParam && staffParam.trim() ? staffParam : null;
     const leaveType = leaveTypeParam && leaveTypeParam.trim() ? leaveTypeParam : null;
 
