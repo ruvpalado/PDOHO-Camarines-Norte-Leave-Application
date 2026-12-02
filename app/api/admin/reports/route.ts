@@ -18,8 +18,16 @@ export async function GET(req: NextRequest) {
     await ensureSchema();
     const fromParam = req.nextUrl.searchParams.get('from');
     const toParam = req.nextUrl.searchParams.get('to');
-    const from = fromParam && fromParam.trim() ? fromParam : null;
-    const to = toParam && toParam.trim() ? toParam : null;
+    const staffParam = req.nextUrl.searchParams.get('staff_name');
+    const leaveTypeParam = req.nextUrl.searchParams.get('leave_type');
+    const from = fromParam && fromParam.trim() && /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : null;
+    const to = toParam && toParam.trim() && /^\d{4}-\d{2}-\d{2}$/.test(toParam) ? toParam : null;
+    const staffName = staffParam && staffParam.trim() ? staffParam : null;
+    const leaveType = leaveTypeParam && leaveTypeParam.trim() ? leaveTypeParam : null;
+
+    const individualWhere = staffName
+      ? `AND (LOWER(last_name) LIKE LOWER(CONCAT('%', ${staffName}, '%')) OR LOWER(first_name) LIKE LOWER(CONCAT('%', ${staffName}, '%')))`
+      : '';
 
     const individualRes = await sql`
       SELECT
@@ -31,8 +39,13 @@ export async function GET(req: NextRequest) {
       WHERE status = 'approved'
         AND (${from}::date IS NULL OR start_date >= ${from}::date)
         AND (${to}::date IS NULL OR start_date <= ${to}::date)
+        ${individualWhere}
       ORDER BY start_date DESC, last_name, first_name;
     `;
+
+    const aggregateWhere = leaveType
+      ? `AND leave_type = ${leaveType}`
+      : '';
 
     const aggregateRes = await sql`
       SELECT
@@ -44,6 +57,7 @@ export async function GET(req: NextRequest) {
       WHERE status = 'approved'
         AND (${from}::date IS NULL OR start_date >= ${from}::date)
         AND (${to}::date IS NULL OR start_date <= ${to}::date)
+        ${aggregateWhere}
       GROUP BY leave_type
       ORDER BY staff_count DESC, leave_type;
     `;
